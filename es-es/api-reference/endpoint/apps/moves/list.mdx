@@ -1,0 +1,200 @@
+---
+title: Listar cambios de región de la aplicación
+sidebarTitle: Listar cambios de región
+api: GET https://api.vertracloud.app/v1/apps/{id}/moves
+authMethod: bearer
+description: Lista los cambios de región de una aplicación, del más reciente al más antiguo. Requiere el scope apps:read.
+---
+
+{/* @see APIResourceMove[] — @vertracloud/api-types */}
+Un cambio de región lleva una aplicación a otra región (`ny` o `sp`) en segundo plano. Esta ruta lista los cambios de una aplicación, del más reciente al más antiguo; [Obtener cambio de región de la aplicación](/es-es/api-reference/endpoint/apps/moves/get) lee un cambio concreto. El cambio se inicia desde el panel, donde la opción aparece cuando corresponde a tu cuenta: las claves de API solo leen los cambios. Mientras uno está en cola o en ejecución, `move_job_id` en el [estado de la aplicación](/es-es/api-reference/endpoint/apps/status) trae su ID.
+
+<ParamField path="id" type="string" required>
+  El ID de la aplicación. Si la aplicación pertenece a un workspace, pasa su ID en el parámetro de query `workspace_id`.
+</ParamField>
+
+<ParamField query="workspace_id" type="string">
+  Si la aplicación pertenece a un workspace, el ID del workspace. Obligatorio para los miembros del workspace que actúan sobre una aplicación que no es suya.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Número máximo de cambios, de `1` a `20`. Por defecto `5`. Un valor fuera de ese rango responde `400 VALIDATION_ERROR`.
+</ParamField>
+
+### Respuesta
+
+<ResponseField name="response" type="array">
+  Los cambios de la aplicación, del más reciente al más antiguo.
+
+  <Expandable title="Mostrar objeto">
+
+  <ResponseField name="id" type="string">
+    El ID del cambio.
+  </ResponseField>
+
+  <ResponseField name="resource_id" type="string">
+    El ID de la aplicación que se cambia.
+  </ResponseField>
+
+  <ResponseField name="resource_type" type="string">
+    `app` o `database`.
+  </ResponseField>
+
+  <ResponseField name="origin" type="string">
+    `user` cuando el cambio se pidió desde el panel, `platform` cuando Vertra movió el recurso.
+  </ResponseField>
+
+  <ResponseField name="from_region" type="string">
+    La región de la que sale el cambio: `ny` o `sp`.
+  </ResponseField>
+
+  <ResponseField name="to_region" type="string">
+    La región a la que va el cambio: `ny` o `sp`. Es igual a `from_region` cuando el cambio ocurre dentro de la misma región.
+  </ResponseField>
+
+  <ResponseField name="status" type="string">
+    `queued` (esperando para empezar), `running`, `ready` (terminado), `rolled_back` (falló y la aplicación volvió a su sitio), `failed` (no pudo terminar ni volver) o `canceled` (cancelado desde el panel mientras estaba `queued`). `ready`, `rolled_back`, `failed` y `canceled` son finales: el cambio ya no varía.
+  </ResponseField>
+
+  <ResponseField name="phase" type="string">
+    El paso del cambio: `queued`, `stopping`, `copying`, `preparing`, `restoring`, `switching`, `starting`, `cleaning` o `rolling_back`.
+  </ResponseField>
+
+  <ResponseField name="progress" type="object">
+    Solo mientras `status` es `running`, y puede faltar. No se envía en ningún otro estado.
+
+    <Expandable title="Mostrar objeto">
+
+    <ResponseField name="percent" type="number">
+      Progreso general, de 0 a 99.
+    </ResponseField>
+
+    <ResponseField name="done_bytes" type="number">
+      Bytes ya transferidos en el paso actual. Ausente cuando el paso no tiene recuento de bytes.
+    </ResponseField>
+
+    <ResponseField name="total_bytes" type="number">
+      Bytes por transferir en el paso actual. Ausente cuando no se conoce.
+    </ResponseField>
+
+    <ResponseField name="eta_seconds" type="number">
+      Segundos estimados hasta el final. Ausente cuando no se conoce.
+    </ResponseField>
+
+    </Expandable>
+  </ResponseField>
+
+  <ResponseField name="reason" type="string">
+    Presente cuando `status` es `rolled_back` o `failed`: el código de error que indica el motivo, como `MOVE_TIMEOUT` o `SNAPSHOT_EXCEEDS_STORAGE`. Consulta [Códigos de error](/api-reference/errors).
+  </ResponseField>
+
+  <ResponseField name="created_at" type="string">
+    Cuándo se creó el cambio.
+  </ResponseField>
+
+  <ResponseField name="started_at" type="string">
+    Cuándo empezó el cambio. Ausente mientras está `queued`.
+  </ResponseField>
+
+  <ResponseField name="finished_at" type="string">
+    Cuándo terminó el cambio. Ausente hasta entonces.
+  </ResponseField>
+
+  <ResponseField name="downtime_seconds" type="number">
+    Segundos que la aplicación estuvo fuera de servicio, una vez terminado el cambio.
+  </ResponseField>
+
+  <ResponseField name="result" type="object">
+    Solo cuando `status` es `ready`: lo que el cambio modificó para ti.
+
+    <Expandable title="Mostrar objeto">
+
+    <ResponseField name="address" type="string">
+      La nueva dirección de la aplicación, cuando cambió.
+    </ResponseField>
+
+    <ResponseField name="client_variables_with_old_host" type="array">
+      Variables de tus propias aplicaciones (`app_id` y `key`) que aún contienen el host o el puerto anteriores de la base de datos. Actualízalas.
+    </ResponseField>
+
+    <ResponseField name="apps_to_restart" type="array">
+      IDs de aplicaciones de stacks conectados que deben reiniciarse para leer los nuevos datos de conexión.
+    </ResponseField>
+
+    </Expandable>
+  </ResponseField>
+
+  </Expandable>
+</ResponseField>
+
+<ResponseExample>
+
+```json Respuesta
+{
+  "response": [
+    {
+      "id": "9f1c2b9a-8e4d-4f30-a2b4-5cd0e7a1b6c3",
+      "resource_id": "550e8400-e29b-41d4-a716-446655440001",
+      "resource_type": "app",
+      "origin": "user",
+      "from_region": "ny",
+      "to_region": "sp",
+      "status": "running",
+      "phase": "copying",
+      "progress": {
+        "percent": 42,
+        "done_bytes": 220200960,
+        "total_bytes": 524288000,
+        "eta_seconds": 38
+      },
+      "created_at": "2026-12-03T14:00:00.000Z",
+      "started_at": "2026-12-03T14:00:05.000Z"
+    },
+    {
+      "id": "3b7d6a10-52c1-4e8a-9d0f-1a2b3c4d5e6f",
+      "resource_id": "550e8400-e29b-41d4-a716-446655440001",
+      "resource_type": "app",
+      "origin": "user",
+      "from_region": "sp",
+      "to_region": "ny",
+      "status": "ready",
+      "phase": "cleaning",
+      "created_at": "2026-12-02T18:00:00.000Z",
+      "started_at": "2026-12-02T18:00:04.000Z",
+      "finished_at": "2026-12-02T18:03:20.000Z",
+      "downtime_seconds": 41,
+      "result": {
+        "address": "myapp.vertraweb.app"
+      }
+    }
+  ]
+}
+```
+
+</ResponseExample>
+
+### Respuestas de error
+
+<ResponseField name="code" type="string">
+  El código de error que indica el motivo del fallo. Valores posibles:
+  - `AUTH_TOKEN_MISSING`, `API_KEY_INVALID`, `SESSION_REVOKED`: Falta la cabecera `Authorization`, la clave de API no es válida o la sesión del panel fue revocada (`401`).
+  - `API_KEY_IP_DENIED`, `API_KEY_SCOPE_DENIED`: La clave de API se usa desde una IP fuera de su lista permitida, o no tiene el scope `apps:read` (`403`).
+  - `ACCESS_DENIED`: Eres miembro de un workspace sin permiso para esta acción, o no enviaste el `workspace_id` (`403`).
+  - `APP_NOT_FOUND`: No se encontró la aplicación indicada (`404`).
+  - `VALIDATION_ERROR`: `limit` está fuera del rango de `1` a `20` (`400`).
+  - `INTERNAL_SERVER_ERROR`: Ocurrió un error inesperado en el servidor.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Un mensaje descriptivo con más detalles sobre el error.
+</ResponseField>
+
+<ResponseExample>
+
+```json Respuesta de error (404)
+{
+  "code": "APP_NOT_FOUND"
+}
+```
+
+</ResponseExample>

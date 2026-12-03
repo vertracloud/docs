@@ -1,0 +1,81 @@
+---
+title: Obter troca de região da aplicação
+sidebarTitle: Obter troca de região
+api: GET https://api.vertracloud.app/v1/apps/{id}/moves/{move_id}
+authMethod: bearer
+description: Lê uma troca de região de uma aplicação e a acompanha até terminar. Exige o escopo apps:read.
+---
+
+{/* @see APIResourceMove — @vertracloud/api-types */}
+Use esta rota para acompanhar uma troca de região da aplicação até o `status` ser `ready`, `rolled_back`, `failed` ou `canceled`: consulte-a a cada poucos segundos, a partir do `move_job_id` do [status da aplicação](/pt-br/api-reference/endpoint/apps/status). O formato da troca é o descrito em [Listar trocas de região da aplicação](/pt-br/api-reference/endpoint/apps/moves/list). A troca é iniciada pelo painel; as chaves de API só a leem.
+
+<ParamField path="id" type="string" required>
+  O ID da aplicação a que a troca pertence.
+</ParamField>
+
+<ParamField path="move_id" type="string" required>
+  O ID da troca.
+</ParamField>
+
+<ParamField query="workspace_id" type="string">
+  Se a aplicação pertence a um workspace, o ID do workspace. Obrigatório para membros do workspace que agem sobre uma aplicação que não são seus.
+</ParamField>
+
+### Resposta
+
+<ResponseField name="response" type="object">
+  A troca.
+</ResponseField>
+
+<ResponseExample>
+
+```json Resposta
+{
+  "response": {
+    "id": "9f1c2b9a-8e4d-4f30-a2b4-5cd0e7a1b6c3",
+    "resource_id": "550e8400-e29b-41d4-a716-446655440001",
+    "resource_type": "app",
+    "origin": "user",
+    "from_region": "ny",
+    "to_region": "sp",
+    "status": "running",
+    "phase": "copying",
+    "progress": {
+      "percent": 42,
+      "done_bytes": 220200960,
+      "total_bytes": 524288000,
+      "eta_seconds": 38
+    },
+    "created_at": "2026-12-03T14:00:00.000Z",
+    "started_at": "2026-12-03T14:00:05.000Z"
+  }
+}
+```
+
+</ResponseExample>
+
+### Respostas de erro
+
+<ResponseField name="code" type="string">
+  O código de erro que indica o motivo da falha. Valores possíveis:
+  - `AUTH_TOKEN_MISSING`, `API_KEY_INVALID`, `SESSION_REVOKED`: O header `Authorization` está ausente, a chave de API é inválida ou a sessão do painel foi revogada (`401`).
+  - `API_KEY_IP_DENIED`, `API_KEY_SCOPE_DENIED`: A chave de API é usada de um IP fora da lista permitida, ou não tem o escopo `apps:read` (`403`).
+  - `ACCESS_DENIED`: Você é membro de um workspace sem permissão para esta ação, ou não enviou o `workspace_id` (`403`).
+  - `APP_NOT_FOUND`: A aplicação informada não foi encontrada (`404`).
+  - `MOVE_NOT_FOUND`: A troca não existe ou pertence a outra aplicação (`404`).
+  - `INTERNAL_SERVER_ERROR`: Ocorreu um erro inesperado no servidor.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Uma mensagem descritiva com mais detalhes sobre o erro.
+</ResponseField>
+
+<ResponseExample>
+
+```json Resposta de erro (404)
+{
+  "code": "MOVE_NOT_FOUND"
+}
+```
+
+</ResponseExample>

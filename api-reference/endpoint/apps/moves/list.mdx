@@ -1,0 +1,200 @@
+---
+title: List Application Region Moves
+sidebarTitle: List Region Moves
+api: GET https://api.vertracloud.app/v1/apps/{id}/moves
+authMethod: bearer
+description: Lists the region moves of an application, most recent first. Requires the apps:read scope.
+---
+
+{/* @see APIResourceMove[] — @vertracloud/api-types */}
+A region move takes an application to another region (`ny` or `sp`) in the background. This route lists the moves of one application, most recent first; [Get Application Region Move](/api-reference/endpoint/apps/moves/get) reads a single move. A move is started from the dashboard, where the option appears when it applies to your account: API keys can only read moves. While one is queued or running, `move_job_id` on the [status of the application](/api-reference/endpoint/apps/status) holds its ID.
+
+<ParamField path="id" type="string" required>
+  The ID of the application. If the application belongs to a workspace, pass its ID in the `workspace_id` query parameter.
+</ParamField>
+
+<ParamField query="workspace_id" type="string">
+  If the application belongs to a workspace, the workspace's ID. Required for workspace members acting on an application they don't own.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Maximum number of moves, from `1` to `20`. Default `5`. A value outside that range answers `400 VALIDATION_ERROR`.
+</ParamField>
+
+### Response
+
+<ResponseField name="response" type="array">
+  The moves of the application, most recent first.
+
+  <Expandable title="Toggle object">
+
+  <ResponseField name="id" type="string">
+    The move ID.
+  </ResponseField>
+
+  <ResponseField name="resource_id" type="string">
+    The ID of the application that moves.
+  </ResponseField>
+
+  <ResponseField name="resource_type" type="string">
+    `app` or `database`.
+  </ResponseField>
+
+  <ResponseField name="origin" type="string">
+    `user` when the move was requested from the dashboard, `platform` when Vertra moved the resource.
+  </ResponseField>
+
+  <ResponseField name="from_region" type="string">
+    The region the move leaves: `ny` or `sp`.
+  </ResponseField>
+
+  <ResponseField name="to_region" type="string">
+    The region the move goes to: `ny` or `sp`. It equals `from_region` when the move happens inside the same region.
+  </ResponseField>
+
+  <ResponseField name="status" type="string">
+    `queued` (waiting to start), `running`, `ready` (done), `rolled_back` (it failed and the application is back where it was), `failed` (it could not finish nor go back) or `canceled` (canceled from the dashboard while it was `queued`). `ready`, `rolled_back`, `failed` and `canceled` are final: the move does not change again.
+  </ResponseField>
+
+  <ResponseField name="phase" type="string">
+    The step of the move: `queued`, `stopping`, `copying`, `preparing`, `restoring`, `switching`, `starting`, `cleaning` or `rolling_back`.
+  </ResponseField>
+
+  <ResponseField name="progress" type="object">
+    Only while `status` is `running`, and it can be missing. Not sent in any other status.
+
+    <Expandable title="Toggle object">
+
+    <ResponseField name="percent" type="number">
+      Overall progress, from 0 to 99.
+    </ResponseField>
+
+    <ResponseField name="done_bytes" type="number">
+      Bytes already transferred in the current step. Absent when the step has no byte count.
+    </ResponseField>
+
+    <ResponseField name="total_bytes" type="number">
+      Bytes to transfer in the current step. Absent when unknown.
+    </ResponseField>
+
+    <ResponseField name="eta_seconds" type="number">
+      Estimated seconds left. Absent when unknown.
+    </ResponseField>
+
+    </Expandable>
+  </ResponseField>
+
+  <ResponseField name="reason" type="string">
+    Present when `status` is `rolled_back` or `failed`: the error code that says why, such as `MOVE_TIMEOUT` or `SNAPSHOT_EXCEEDS_STORAGE`. See [Error Codes](/api-reference/errors).
+  </ResponseField>
+
+  <ResponseField name="created_at" type="string">
+    When the move was created.
+  </ResponseField>
+
+  <ResponseField name="started_at" type="string">
+    When the move started. Absent while it is `queued`.
+  </ResponseField>
+
+  <ResponseField name="finished_at" type="string">
+    When the move ended. Absent until then.
+  </ResponseField>
+
+  <ResponseField name="downtime_seconds" type="number">
+    Seconds the application was out of service, once the move ended.
+  </ResponseField>
+
+  <ResponseField name="result" type="object">
+    Only when `status` is `ready`: what the move changed for you.
+
+    <Expandable title="Toggle object">
+
+    <ResponseField name="address" type="string">
+      The new address of the application, when it changed.
+    </ResponseField>
+
+    <ResponseField name="client_variables_with_old_host" type="array">
+      Your own application variables (`app_id` and `key`) that still contain the previous host or port of the database. Update them.
+    </ResponseField>
+
+    <ResponseField name="apps_to_restart" type="array">
+      IDs of applications of connected stacks that must restart to read the new connection data.
+    </ResponseField>
+
+    </Expandable>
+  </ResponseField>
+
+  </Expandable>
+</ResponseField>
+
+<ResponseExample>
+
+```json Response
+{
+  "response": [
+    {
+      "id": "9f1c2b9a-8e4d-4f30-a2b4-5cd0e7a1b6c3",
+      "resource_id": "550e8400-e29b-41d4-a716-446655440001",
+      "resource_type": "app",
+      "origin": "user",
+      "from_region": "ny",
+      "to_region": "sp",
+      "status": "running",
+      "phase": "copying",
+      "progress": {
+        "percent": 42,
+        "done_bytes": 220200960,
+        "total_bytes": 524288000,
+        "eta_seconds": 38
+      },
+      "created_at": "2026-12-03T14:00:00.000Z",
+      "started_at": "2026-12-03T14:00:05.000Z"
+    },
+    {
+      "id": "3b7d6a10-52c1-4e8a-9d0f-1a2b3c4d5e6f",
+      "resource_id": "550e8400-e29b-41d4-a716-446655440001",
+      "resource_type": "app",
+      "origin": "user",
+      "from_region": "sp",
+      "to_region": "ny",
+      "status": "ready",
+      "phase": "cleaning",
+      "created_at": "2026-12-02T18:00:00.000Z",
+      "started_at": "2026-12-02T18:00:04.000Z",
+      "finished_at": "2026-12-02T18:03:20.000Z",
+      "downtime_seconds": 41,
+      "result": {
+        "address": "myapp.vertraweb.app"
+      }
+    }
+  ]
+}
+```
+
+</ResponseExample>
+
+### Error Responses
+
+<ResponseField name="code" type="string">
+  The error code indicating the reason for failure. Possible values:
+  - `AUTH_TOKEN_MISSING`, `API_KEY_INVALID`, `SESSION_REVOKED`: The `Authorization` header is missing, the API key is invalid, or the dashboard session was revoked (`401`).
+  - `API_KEY_IP_DENIED`, `API_KEY_SCOPE_DENIED`: The API key is used from an IP outside its allowlist, or it lacks the `apps:read` scope (`403`).
+  - `ACCESS_DENIED`: You are a workspace member without the permission for this action, or you did not send the `workspace_id` (`403`).
+  - `APP_NOT_FOUND`: The specified application was not found (`404`).
+  - `VALIDATION_ERROR`: `limit` is outside `1` to `20` (`400`).
+  - `INTERNAL_SERVER_ERROR`: An unexpected server error occurred.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  A descriptive message providing additional details about the error.
+</ResponseField>
+
+<ResponseExample>
+
+```json Error Response (404)
+{
+  "code": "APP_NOT_FOUND"
+}
+```
+
+</ResponseExample>

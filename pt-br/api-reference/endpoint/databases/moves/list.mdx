@@ -1,0 +1,209 @@
+---
+title: Listar trocas de região do banco de dados
+sidebarTitle: Listar trocas de região
+api: GET https://api.vertracloud.app/v1/databases/{id}/moves
+authMethod: bearer
+description: Lista as trocas de região de um banco de dados, da mais recente para a mais antiga. Exige o escopo databases:read.
+---
+
+{/* @see APIResourceMove[] — @vertracloud/api-types */}
+Uma troca de região leva um banco de dados para outra região (`ny` ou `sp`) em segundo plano. Esta rota lista as trocas de um banco de dados, da mais recente para a mais antiga; [Obter troca de região do banco de dados](/pt-br/api-reference/endpoint/databases/moves/get) lê uma troca só. A troca é iniciada pelo painel, onde a opção aparece quando vale para a sua conta: as chaves de API só leem as trocas. Enquanto uma está na fila ou rodando, o `move_job_id` do [status do banco de dados](/pt-br/api-reference/endpoint/databases/status) traz o ID dela.
+
+<ParamField path="id" type="string" required>
+  O ID do banco de dados. Se o banco de dados pertence a um workspace, informe o ID dele no parâmetro de query `workspace_id`.
+</ParamField>
+
+<ParamField query="workspace_id" type="string">
+  Se o banco de dados pertence a um workspace, o ID do workspace. Obrigatório para membros do workspace que agem sobre um banco de dados que não são seus.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Número máximo de trocas, de `1` a `20`. Padrão `5`. Um valor fora desse intervalo responde `400 VALIDATION_ERROR`.
+</ParamField>
+
+### Resposta
+
+<ResponseField name="response" type="array">
+  As trocas do banco de dados, da mais recente para a mais antiga.
+
+  <Expandable title="Mostrar objeto">
+
+  <ResponseField name="id" type="string">
+    O ID da troca.
+  </ResponseField>
+
+  <ResponseField name="resource_id" type="string">
+    O ID do banco de dados que está sendo trocado.
+  </ResponseField>
+
+  <ResponseField name="resource_type" type="string">
+    `app` ou `database`.
+  </ResponseField>
+
+  <ResponseField name="origin" type="string">
+    `user` quando a troca foi pedida pelo painel, `platform` quando a Vertra moveu o recurso.
+  </ResponseField>
+
+  <ResponseField name="from_region" type="string">
+    A região de onde a troca sai: `ny` ou `sp`.
+  </ResponseField>
+
+  <ResponseField name="to_region" type="string">
+    A região para onde a troca vai: `ny` ou `sp`. É igual a `from_region` quando a troca acontece dentro da mesma região.
+  </ResponseField>
+
+  <ResponseField name="status" type="string">
+    `queued` (esperando para começar), `running`, `ready` (concluída), `rolled_back` (falhou e o banco de dados voltou ao lugar de origem), `failed` (não conseguiu terminar nem voltar) ou `canceled` (cancelada pelo painel enquanto estava `queued`). `ready`, `rolled_back`, `failed` e `canceled` são finais: a troca não muda mais.
+  </ResponseField>
+
+  <ResponseField name="phase" type="string">
+    A etapa da troca: `queued`, `stopping`, `copying`, `preparing`, `restoring`, `switching`, `starting`, `cleaning` ou `rolling_back`.
+  </ResponseField>
+
+  <ResponseField name="progress" type="object">
+    Só enquanto o `status` é `running`, e pode faltar. Não é enviado em nenhum outro status.
+
+    <Expandable title="Mostrar objeto">
+
+    <ResponseField name="percent" type="number">
+      Progresso geral, de 0 a 99.
+    </ResponseField>
+
+    <ResponseField name="done_bytes" type="number">
+      Bytes já transferidos na etapa atual. Ausente quando a etapa não tem contagem de bytes.
+    </ResponseField>
+
+    <ResponseField name="total_bytes" type="number">
+      Bytes a transferir na etapa atual. Ausente quando não se sabe.
+    </ResponseField>
+
+    <ResponseField name="eta_seconds" type="number">
+      Segundos estimados até o fim. Ausente quando não se sabe.
+    </ResponseField>
+
+    </Expandable>
+  </ResponseField>
+
+  <ResponseField name="reason" type="string">
+    Presente quando o `status` é `rolled_back` ou `failed`: o código de erro que diz o motivo, como `MOVE_TIMEOUT` ou `SNAPSHOT_EXCEEDS_STORAGE`. Veja [Códigos de erro](/api-reference/errors).
+  </ResponseField>
+
+  <ResponseField name="created_at" type="string">
+    Quando a troca foi criada.
+  </ResponseField>
+
+  <ResponseField name="started_at" type="string">
+    Quando a troca começou. Ausente enquanto está `queued`.
+  </ResponseField>
+
+  <ResponseField name="finished_at" type="string">
+    Quando a troca terminou. Ausente até lá.
+  </ResponseField>
+
+  <ResponseField name="downtime_seconds" type="number">
+    Segundos em que o banco de dados ficou fora do ar, depois que a troca terminou.
+  </ResponseField>
+
+  <ResponseField name="result" type="object">
+    Só quando o `status` é `ready`: o que a troca mudou para você.
+
+    <Expandable title="Mostrar objeto">
+
+    <ResponseField name="host" type="string">
+      O novo host do banco de dados, quando mudou.
+    </ResponseField>
+
+    <ResponseField name="port" type="number">
+      A nova porta do banco de dados, quando mudou.
+    </ResponseField>
+
+    <ResponseField name="client_variables_with_old_host" type="array">
+      Variáveis das suas próprias aplicações (`app_id` e `key`) que ainda contêm o host ou a porta anteriores do banco de dados. Atualize-as.
+    </ResponseField>
+
+    <ResponseField name="apps_to_restart" type="array">
+      IDs de aplicações de stacks conectadas que precisam reiniciar para ler os novos dados de conexão.
+    </ResponseField>
+
+    </Expandable>
+  </ResponseField>
+
+  </Expandable>
+</ResponseField>
+
+<ResponseExample>
+
+```json Resposta
+{
+  "response": [
+    {
+      "id": "9f1c2b9a-8e4d-4f30-a2b4-5cd0e7a1b6c3",
+      "resource_id": "550e8400-e29b-41d4-a716-446655440005",
+      "resource_type": "database",
+      "origin": "user",
+      "from_region": "ny",
+      "to_region": "sp",
+      "status": "running",
+      "phase": "copying",
+      "progress": {
+        "percent": 42,
+        "done_bytes": 220200960,
+        "total_bytes": 524288000,
+        "eta_seconds": 38
+      },
+      "created_at": "2026-12-03T14:00:00.000Z",
+      "started_at": "2026-12-03T14:00:05.000Z"
+    },
+    {
+      "id": "3b7d6a10-52c1-4e8a-9d0f-1a2b3c4d5e6f",
+      "resource_id": "550e8400-e29b-41d4-a716-446655440005",
+      "resource_type": "database",
+      "origin": "user",
+      "from_region": "sp",
+      "to_region": "ny",
+      "status": "ready",
+      "phase": "cleaning",
+      "created_at": "2026-12-02T18:00:00.000Z",
+      "started_at": "2026-12-02T18:00:04.000Z",
+      "finished_at": "2026-12-02T18:03:20.000Z",
+      "downtime_seconds": 41,
+      "result": {
+        "host": "db-abc123.vertraweb.app",
+        "port": 5433,
+        "client_variables_with_old_host": [
+          { "app_id": "550e8400-e29b-41d4-a716-446655440001", "key": "DATABASE_URL" }
+        ],
+        "apps_to_restart": ["550e8400-e29b-41d4-a716-446655440001"]
+      }
+    }
+  ]
+}
+```
+
+</ResponseExample>
+
+### Respostas de erro
+
+<ResponseField name="code" type="string">
+  O código de erro que indica o motivo da falha. Valores possíveis:
+  - `AUTH_TOKEN_MISSING`, `API_KEY_INVALID`, `SESSION_REVOKED`: O header `Authorization` está ausente, a chave de API é inválida ou a sessão do painel foi revogada (`401`).
+  - `API_KEY_IP_DENIED`, `API_KEY_SCOPE_DENIED`: A chave de API é usada de um IP fora da lista permitida, ou não tem o escopo `databases:read` (`403`).
+  - `ACCESS_DENIED`: Você é membro de um workspace sem permissão para esta ação, ou não enviou o `workspace_id` (`403`).
+  - `DATABASE_NOT_FOUND`: O banco de dados informado não foi encontrado (`404`).
+  - `VALIDATION_ERROR`: `limit` está fora do intervalo de `1` a `20` (`400`).
+  - `INTERNAL_SERVER_ERROR`: Ocorreu um erro inesperado no servidor.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Uma mensagem descritiva com mais detalhes sobre o erro.
+</ResponseField>
+
+<ResponseExample>
+
+```json Resposta de erro (404)
+{
+  "code": "DATABASE_NOT_FOUND"
+}
+```
+
+</ResponseExample>

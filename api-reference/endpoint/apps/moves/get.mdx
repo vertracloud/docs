@@ -1,0 +1,81 @@
+---
+title: Get Application Region Move
+sidebarTitle: Get Region Move
+api: GET https://api.vertracloud.app/v1/apps/{id}/moves/{move_id}
+authMethod: bearer
+description: Reads one region move of an application and follows it until it ends. Requires the apps:read scope.
+---
+
+{/* @see APIResourceMove — @vertracloud/api-types */}
+Use this route to follow a region move of an application until `status` is `ready`, `rolled_back`, `failed` or `canceled`: poll it every few seconds, starting from the `move_job_id` of the [status of the application](/api-reference/endpoint/apps/status). The shape of the move is the one described in [List Application Region Moves](/api-reference/endpoint/apps/moves/list). A move is started from the dashboard; API keys can only read it.
+
+<ParamField path="id" type="string" required>
+  The ID of the application the move belongs to.
+</ParamField>
+
+<ParamField path="move_id" type="string" required>
+  The move ID.
+</ParamField>
+
+<ParamField query="workspace_id" type="string">
+  If the application belongs to a workspace, the workspace's ID. Required for workspace members acting on an application they don't own.
+</ParamField>
+
+### Response
+
+<ResponseField name="response" type="object">
+  The move.
+</ResponseField>
+
+<ResponseExample>
+
+```json Response
+{
+  "response": {
+    "id": "9f1c2b9a-8e4d-4f30-a2b4-5cd0e7a1b6c3",
+    "resource_id": "550e8400-e29b-41d4-a716-446655440001",
+    "resource_type": "app",
+    "origin": "user",
+    "from_region": "ny",
+    "to_region": "sp",
+    "status": "running",
+    "phase": "copying",
+    "progress": {
+      "percent": 42,
+      "done_bytes": 220200960,
+      "total_bytes": 524288000,
+      "eta_seconds": 38
+    },
+    "created_at": "2026-12-03T14:00:00.000Z",
+    "started_at": "2026-12-03T14:00:05.000Z"
+  }
+}
+```
+
+</ResponseExample>
+
+### Error Responses
+
+<ResponseField name="code" type="string">
+  The error code indicating the reason for failure. Possible values:
+  - `AUTH_TOKEN_MISSING`, `API_KEY_INVALID`, `SESSION_REVOKED`: The `Authorization` header is missing, the API key is invalid, or the dashboard session was revoked (`401`).
+  - `API_KEY_IP_DENIED`, `API_KEY_SCOPE_DENIED`: The API key is used from an IP outside its allowlist, or it lacks the `apps:read` scope (`403`).
+  - `ACCESS_DENIED`: You are a workspace member without the permission for this action, or you did not send the `workspace_id` (`403`).
+  - `APP_NOT_FOUND`: The specified application was not found (`404`).
+  - `MOVE_NOT_FOUND`: The move does not exist or belongs to another application (`404`).
+  - `INTERNAL_SERVER_ERROR`: An unexpected server error occurred.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  A descriptive message providing additional details about the error.
+</ResponseField>
+
+<ResponseExample>
+
+```json Error Response (404)
+{
+  "code": "MOVE_NOT_FOUND"
+}
+```
+
+</ResponseExample>
